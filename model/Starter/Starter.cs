@@ -23,12 +23,14 @@ public static class Program
         var description = new ModelDescription();
         description.AddLayer<Precipitation>();
         description.AddLayer<Temperature>();
+        description.AddLayer<TreeRaster>();
 
         description.AddLayer<SavannaLayer>();
         description.AddLayer<DroughtLayer>();
         description.AddLayer<HerbivorePressureLayer>();
 
         description.AddAgent<Tree, SavannaLayer>();
+        description.AddAgent<Rafiki, SavannaLayer>();
         var stopwatch = Stopwatch.StartNew();
 
         var task = SimulationStarter.Start(description, args);
