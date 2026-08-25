@@ -15,22 +15,44 @@
          "name":"Temperature",
          "file":"../../model_input/RCP4.5_2010_2050_temp.zip"
       },
-      {  
+      {
          "name":"Precipitation",
          "file":"../../model_input/RCP4.5_2010_2050_pre.zip"
       },
-      {  
+      {
+         "name":"TreeRaster",
+         "file":"../../model_input/tree_bushbuckridge_test_ha_raster.asc"
+      },
+      {
          "name":"DroughtLayer",
-         "mapping":[  
-            {  
+         "mapping":[
+            {
                "parameter":"precipitationThreshold",
                "value":10000
             }
          ]
+      },
+      {
+         "name":"HerbivorePressureLayer",
+         "mapping":[
+            {
+               "parameter":"percentageOfTrees",
+               "value":10
+            },
+            {
+               "parameter":"damageMultiplier",
+               "value":1
+            }
+         ]
       }
    ],
-   "agents":[  
-      {  
+   "agents":[
+      {
+         "name":"Rafiki",
+         "count":1,
+         "outputFrequency":365
+      },
+      {
          "name":"Tree",
          "count":1,
          "file":"../../model_input/tree_bushbuckridge_test_ha.csv",
