@@ -23,18 +23,26 @@ dotnet run -sm ../../config.json --project Starter.csproj
 ```
 
 (equivalent to `run.sh` at repo root). `-sm` points at the scenario/config JSON. Output is written
-as CSV per `config.json`'s `globals.output` setting. There is no test suite, linter, or build script
+as CSV (`Tree.csv`, `Rafiki.csv`, both gitignored) per `config.json`'s `globals.output` setting, into
+the working directory the command was run from. There is no test suite, linter, or build script
 beyond the standard `dotnet build` / `dotnet run` over `model/SavannaTrees.sln`.
 
-Target framework is `netcoreapp2.2` (Starter targets `netcoreapp2.0`) using the `Mars.Life.Simulations`
-NuGet package (v4.1.9, Starter pins 3.0.3-preview) from the MARS Group feed. A modern `dotnet` SDK
-(net10 preview installed in this environment) can still build/run these older TFMs via the SDK's
-multi-targeting support.
+All four `.csproj` files (`src-gen/SavannaTrees.csproj`, `model/Starter/Starter.csproj`,
+`model/DroughtLayer/DroughtLayer.csproj`, `model/HerbivorePressureLayer/HerbivorePressureLayer.csproj`)
+target `net10.0` and reference `Mars.Life.Simulations` 4.1.9 (a `netstandard2.0` package, so it's
+forward-compatible with any modern TFM). Keep these four in lockstep — a TFM or package-version
+mismatch between them produces `NU1201`/`NU1605` restore errors.
 
 `config.json` controls simulation time span, tick length, climate scenario input files (zipped
 raster layers under `model_input/`), and the agent input CSV (tree population to load, with
 column-to-property `individuals` mappings). Swap between the RCP4.5/RCP8.5 climate scenario zips and
 the Bushbuckridge/Skukuza tree CSVs here to change what's simulated — no code changes needed for that.
+Every `raster-layer`/`agent` declared in `src/*.mars` needs **both** a `description.AddLayer<T>()` /
+`AddAgent<T, SavannaLayer>()` call in `Starter.cs` **and** a matching entry in `config.json`'s
+`layers`/`agents` arrays (with a `mapping` for any constructor parameter that has no default) — miss
+either and `ModelResolutionException`/`ValidationException` fires at startup. `TreeRaster` and
+`Rafiki` were missing both until a 2026-08 fix; if a future `.mars` edit adds a new raster-layer or
+agent, wire it into both places.
 
 ## Architecture: source of truth is `src/*.mars`, not `src-gen/`
 
@@ -99,6 +107,30 @@ species and stage) using `nearest Tree where [...]` queries and Haversine-ish di
   `tree_bushbuckridge/tree_bushbuckridge{1..11}.csv` — initial tree population data
   (`lat;lon;species;diameter;raster`, semicolon-delimited) for the two study sites; the
   `bushbuckridge` set is split into numbered chunks (likely for parallel/partitioned runs).
+- `model_input/tree_bushbuckridge_test_ha_raster.asc` — the `TreeRaster` layer's data, an ESRI ASCII
+  grid (same format used inside the `Precipitation`/`Temperature` zips). **This is a placeholder**,
+  not real GIS data — see Known limitations below.
+
+The MARS raster loader also accepts a bare `.csv` for a raster layer, but don't use it for anything
+geographic: that path hardcodes the raster's origin at `(0, 0)` with cell size `1×1` and no header for
+real coordinates, so it can't represent WGS84 lon/lat (especially negative latitudes, i.e. anything in
+the southern hemisphere) — every lookup would throw `ArgumentOutOfRangeException`. Use `.asc` (or a
+`.zip` of dated `.asc` files, for time series) for any layer indexed by real coordinates.
+
+## Known limitations (placeholder data, not scientifically validated)
+
+Two inputs currently in `config.json` were fabricated just to get the pipeline running end-to-end and
+must be replaced with real values/data before treating simulation output as ecologically meaningful:
+
+- **`HerbivorePressureLayer` mapping** (`percentageOfTrees: 10`, `damageMultiplier: 1`) — arbitrary
+  placeholders; `config.json` never had this entry even though `Starter.cs` has registered the layer
+  since 2019, so there's no known-good historical value to fall back to. Get real figures from
+  whoever calibrated the Land 2022 paper's herbivore pressure scenarios.
+- **`model_input/tree_bushbuckridge_test_ha_raster.asc`** — uniformly "valid" (every cell = 1), so
+  `Tree.SpawnSeeds`'s death-zone check never fires. Real deployments presumably have raster geometry
+  marking non-habitat (water, roads, etc.) that constrains seed dispersal; this repo has none. The
+  README's availability disclaimer (real "model box" deployments no longer distributed here) is likely
+  why this asset is missing.
 
 ## Availability note
 
